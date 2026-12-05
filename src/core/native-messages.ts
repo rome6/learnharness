@@ -49,7 +49,7 @@ import {
 import { compactAnswerForModel, type QuestionAnswerData } from "./question-core.ts";
 import { activeCompactionOf, keptIndexFor } from "./compaction.ts";
 import { parseQuestionInput } from "./tool-parts.ts";
-import { expandCitationsForModel } from "./citations.ts";
+import { expandLearnerLinksForModel } from "./session-refs.ts";
 import { readPluginQuestionMessageAnnotation, readPluginQuestionAnswer, readPluginQuestionCancellation, samePluginQuestionOccurrence, type PluginQuestionAnnotationRead, type PluginQuestionOccurrence, type PluginQuestionOccurrenceMap, type PluginQuestionSnapshot } from "./plugin-questions.ts";
 
 /** The hard-invariant wording for an aborted turn's unanswered calls —
@@ -628,8 +628,8 @@ function resultIdsFrom(messages: readonly AgentMessage[]): Set<string> {
 }
 
 function expandUserCitations(message: UserMessage): UserMessage {
-	if (typeof message.content === "string") return { ...message, content: expandCitationsForModel(message.content) };
-	return { ...message, content: message.content.map((block) => (block.type === "text" ? { ...block, text: expandCitationsForModel(block.text) } : block)) };
+	if (typeof message.content === "string") return { ...message, content: expandLearnerLinksForModel(message.content) };
+	return { ...message, content: message.content.map((block) => (block.type === "text" ? { ...block, text: expandLearnerLinksForModel(block.text) } : block)) };
 }
 
 /**
@@ -707,7 +707,7 @@ export function toLlmMessages(messages: readonly AgentMessage[]): Message[] {
 			out.push({
 				role: "user",
 				content: problemSubmission ? nativeAnswerContent(marker.content, { answer: problemSubmission.images?.submission, thinking: problemSubmission.images?.thinking })
-					: [{ type: "text", text: marker.customType === "practice-thinking" || marker.customType === "side-question" ? expandCitationsForModel(marker.content) : marker.content }, ...(marker.customType === "practice-thinking"
+					: [{ type: "text", text: marker.customType === "practice-thinking" || marker.customType === "side-question" ? expandLearnerLinksForModel(marker.content) : marker.content }, ...(marker.customType === "practice-thinking"
 						? (marker.details as { images?: ImageContent[] } | null)?.images ?? [] : [])],
 				timestamp: marker.timestamp,
 			});

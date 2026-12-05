@@ -61,8 +61,9 @@ function truncateUtf8Bytes(text: string, maxBytes: number): string {
 	return text.slice(0, lo);
 }
 
-/** Slice + truncate the text body, pi's continuation-notice style. */
-function readTextSlice(text: string, offset: number | undefined, limit: number | undefined): string {
+/** Slice + truncate the text body, pi's continuation-notice style (also
+ *  read_session's transcript pages). */
+export function readTextSlice(text: string, offset: number | undefined, limit: number | undefined): string {
 	const allLines = text.split("\n");
 	const totalLines = allLines.length;
 	const startLine = offset ? Math.max(0, offset - 1) : 0;

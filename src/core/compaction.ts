@@ -33,7 +33,7 @@
  * model can continue mid-thought.
  */
 
-import { citationsToReadableText } from "./citations.ts";
+import { learnerLinksToReadableText } from "./session-refs.ts";
 import type { PlanTree } from "./contracts/plan.ts";
 import { derivePlanStatusesLh, derivedNodeStatus } from "./contracts/plan.ts";
 import { COMPACTED_HISTORY_HEADER } from "./contracts/chat.ts";
@@ -325,14 +325,14 @@ export function keptIndexFor(messages: readonly LhMessage[], marker: LhMarkerMes
 // ─── the summarizer input (pi's mirror: labeled text, truncated results) ─────
 
 function userContentToSummaryText(content: unknown): string {
-	if (typeof content === "string") return citationsToReadableText(content);
+	if (typeof content === "string") return learnerLinksToReadableText(content);
 	if (!Array.isArray(content)) return "";
 	const parts: string[] = [];
 	for (const block of content as Array<string | { type?: string; text?: string }>) {
 		if (typeof block === "string") {
-			if (block) parts.push(citationsToReadableText(block));
+			if (block) parts.push(learnerLinksToReadableText(block));
 		} else if (block?.type === "text" && typeof block.text === "string" && block.text) {
-			parts.push(citationsToReadableText(block.text));
+			parts.push(learnerLinksToReadableText(block.text));
 		} else if (block?.type === "image") {
 			parts.push("[image]");
 		}
@@ -373,8 +373,8 @@ export function serializeForSummary(messages: readonly LhMessage[]): string {
 			const marker = m as LhMarkerMessage;
 			if (marker.customType === "plan-block") continue; // UI-only
 			if (marker.customType === "side-question" && !marker.content) continue;
-			if (marker.customType === "side-question") lines.push(`[LEARNER–HELPER CONVERSATION] ${citationsToReadableText(marker.content)}`);
-			else lines.push(`[SYSTEM NOTE] ${marker.customType === "practice-thinking" ? citationsToReadableText(marker.content) : marker.content}`);
+			if (marker.customType === "side-question") lines.push(`[LEARNER–HELPER CONVERSATION] ${learnerLinksToReadableText(marker.content)}`);
+			else lines.push(`[SYSTEM NOTE] ${marker.customType === "practice-thinking" ? learnerLinksToReadableText(marker.content) : marker.content}`);
 		}
 	}
 	return lines.join("\n\n");

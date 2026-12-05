@@ -38,7 +38,8 @@ import {
 	userFacingTextOf,
 } from "./native-messages.ts";
 import { activeCompactionOf, keptIndexFor } from "./compaction.ts";
-import { citationsToReadableText, collectCitations } from "./citations.ts";
+import { collectCitations } from "./citations.ts";
+import { learnerLinksToReadableText } from "./session-refs.ts";
 import { messageMarkdown } from "./session-markdown.ts";
 import { answeredOptionLetters } from "./answer-presentation.ts";
 import { displayedOptionLetter, questionDisplayOptions, type QuestionAnswerData } from "./question-core.ts";
@@ -565,7 +566,7 @@ export function sideChatLessonDocument(messages: readonly LhMessage[]): string {
 			}
 		}
 	}
-	return citationsToReadableText(blocks.join("\n\n"));
+	return learnerLinksToReadableText(blocks.join("\n\n"));
 }
 
 // ─── the model turns ─────────────────────────────────────────────────────────

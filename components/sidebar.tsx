@@ -1087,6 +1087,21 @@ function SessionsSidebar() {
 						>
 							Rename
 						</button>
+						{/* Continue in new session (2026-12-05): a new-session draft with
+						    this session already attached — nothing is created until
+						    the learner sends. */}
+						<button
+							type="button"
+							data-testid="ctx-continue"
+							onClick={() => {
+								const chatId = ctxChatId;
+								setCtxChatId(null);
+								if (chatId) router.push(`/chat/new?continue=${encodeURIComponent(chatId)}`);
+							}}
+							className="flex items-center rounded-lg px-2.5 py-1.5 text-left text-foreground transition-colors hover:bg-accent"
+						>
+							Continue in new session
+						</button>
 						{/* Export as Markdown (owner, release polish 2026-10-06): the
 					    session-markdown engine's user-facing debut — same-origin
 						    anchor download; the route's Content-Disposition names the

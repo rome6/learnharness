@@ -53,4 +53,6 @@ export const artifactRenderers: Record<string, ComponentType<ArtifactPartProps>>
 	// discipline (their results are pre-formatted strings too).
 	list_sessions: ToolCallCard,
 	list_propositions: ToolCallCard,
+	// Attached past sessions (2026-12-05): the same quiet trace as read.
+	read_session: ToolCallCard,
 };

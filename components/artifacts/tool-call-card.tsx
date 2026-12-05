@@ -39,6 +39,10 @@ function headlineArg(tool: string, input: unknown): string {
 	if (tool === "list_propositions" && typeof inp.session === "string" && inp.session.length > 0) {
 		return inp.session;
 	}
+	// read_session: which attached session, and the page when paging.
+	if (tool === "read_session" && typeof inp.sessionId === "string" && inp.sessionId.length > 0) {
+		return typeof inp.offset === "number" ? `${inp.sessionId} · from line ${inp.offset}` : inp.sessionId;
+	}
 	return "";
 }
 

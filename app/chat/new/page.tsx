@@ -1,6 +1,6 @@
 import { NewSession } from "@/components/new-session";
-import { readSettingsRecord } from "@/src/server";
-import { slotsConfigured } from "@/src/core";
+import { getChat, readSettingsRecord } from "@/src/server";
+import { serializeSessionRef, slotsConfigured } from "@/src/core";
 
 export const dynamic = "force-dynamic";
 
@@ -14,17 +14,25 @@ export const dynamic = "force-dynamic";
  * The draft's model control binds the STRONG SLOT (the new-session
  * default); the session the first send creates is stamped from it
  * server-side (per-session models, owner 2026-09-28).
+ *
+ * ?continue=<chat id> ("Continue in new session", 2026-12-05) prefills the
+ * draft with that session attached as a chip; an unknown id prefills
+ * nothing. Nothing is created until the learner sends.
  */
 export default async function NewSessionPage({
 	searchParams,
 }: {
-	searchParams: Promise<{ mode?: string }>;
+	searchParams: Promise<{ mode?: string; continue?: string }>;
 }) {
-	const { mode } = await searchParams;
+	const { mode, continue: continueFrom } = await searchParams;
+	const source = continueFrom ? getChat(continueFrom) : null;
+	const initialDraft = source ? `${serializeSessionRef(source.id, source.title)} ` : "";
 	return (
 		<NewSession
+			key={source?.id ?? ""}
 			initialConfigured={slotsConfigured(readSettingsRecord()?.models)}
 			mode={mode === "practice" ? "practice" : "teach"}
+			initialDraft={initialDraft}
 		/>
 	);
 }

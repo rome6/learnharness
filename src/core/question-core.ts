@@ -19,7 +19,7 @@
 
 import { Type, type Static } from "typebox";
 import { stripModelValueDebris } from "./value-debris.ts";
-import { expandCitationsForModel } from "./citations.ts";
+import { expandLearnerLinksForModel } from "./session-refs.ts";
 import type { PluginSubmissionImages } from "./plugin-submissions.ts";
 
 // ─── shared types ───────────────────────────────────────────────────────────
@@ -827,8 +827,8 @@ export function compactAnswerForModel(ad: QuestionAnswerData): Record<string, un
 			const letter = displayedOptionLetter(ad.optionOrder, a.index);
 			return { index: a.index, label: a.label, ...(letter ? { letter } : {}) };
 		});
-	if (ad.text) out.text = expandCitationsForModel(ad.text);
-	if (ad.other) out.other = expandCitationsForModel(ad.other);
+	if (ad.text) out.text = expandLearnerLinksForModel(ad.text);
+	if (ad.other) out.other = expandLearnerLinksForModel(ad.other);
 	// The verdict + stated confidence are the learner's PERFORMANCE — new
 	// information the model needs for its next move. (dontKnow implies
 	// incorrect and carries no confidence: both stay implicit.)
@@ -839,7 +839,7 @@ export function compactAnswerForModel(ad: QuestionAnswerData): Record<string, un
 	// thinking while reading the teaching. `note` is the pre-rename key —
 	// old records replay through here too, so both feed `thinking`.
 	const thinking = ad.thinking ?? ad.note;
-	if (thinking) out.thinking = expandCitationsForModel(thinking);
-	if (ad.readingThinking) out.thinkingWhileReading = expandCitationsForModel(ad.readingThinking);
+	if (thinking) out.thinking = expandLearnerLinksForModel(thinking);
+	if (ad.readingThinking) out.thinkingWhileReading = expandLearnerLinksForModel(ad.readingThinking);
 	return out;
 }

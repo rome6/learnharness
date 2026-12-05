@@ -3,9 +3,10 @@
 import { cloneElement, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactElement, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { PaperclipIcon } from "lucide-react";
-import { directoryReferencePath, quoteFilePath } from "@/src/core";
+import { usePathname } from "next/navigation";
+import { directoryReferencePath, quoteFilePath, serializeSessionRef, type ChatListItem } from "@/src/core";
 import { Hint } from "@/components/ui/hint";
-import { INSERT_FILE_PATHS_EVENT } from "@/components/path-input";
+import { INSERT_CITATION_EVENT, INSERT_FILE_PATHS_EVENT, type InsertCitationDetail } from "@/components/path-input";
 import { BROWSER_NOTICE } from "@/components/file-path-drop-zone";
 import { InteractionLayerOwner, useInteractionLayer, useInteractionLayers, useOptionalInteractionLayers } from "./interaction-layers";
 import { INTERACTION_LAYER_Z_BASE } from "./host-dialog";
@@ -40,6 +41,21 @@ export function attachmentPopupPlacement(button: { left: number; right: number }
 		maxWidth,
 		maxHeight: Math.max(0, Math.min(viewport.height * 0.6, composer.top - gap - edge)),
 	};
+}
+
+/** The session picker's rows (attached sessions, 2026-12-05): every
+ *  session but the open one, most recent first (the list API's order),
+ *  narrowed by a case-insensitive title match. */
+export function attachableSessions<T extends Pick<ChatListItem, "id" | "title">>(chats: readonly T[], currentId: string | null, query: string): T[] {
+	const needle = query.trim().toLowerCase();
+	return chats.filter((chat) => chat.id !== currentId && (!needle || chat.title.toLowerCase().includes(needle)));
+}
+
+/** The open session's id from the route (/chat/<id>); null elsewhere. */
+export function chatIdFromPath(pathname: string | null): string | null {
+	const match = pathname?.match(/^\/chat\/([^/]+)$/);
+	if (!match || match[1] === "new") return null;
+	try { return decodeURIComponent(match[1]!); } catch { return null; }
 }
 
 const noSubscribe = () => () => {};
@@ -89,6 +105,11 @@ export function AttachFilesButton({ editorRef }: { editorRef: React.RefObject<HT
 	const popupRef = useRef<HTMLDivElement>(null);
 	const choosingFolder = useRef(false);
 	const [open, setOpen] = useState(false);
+	// The session picker (attached sessions) replaces the menu in place.
+	const [mode, setMode] = useState<"menu" | "sessions">("menu");
+	const [sessions, setSessions] = useState<ChatListItem[] | null>(null);
+	const [query, setQuery] = useState("");
+	const currentId = chatIdFromPath(usePathname());
 	const [notice, setNotice] = useState("");
 	const [placement, setPlacement] = useState<ReturnType<typeof attachmentPopupPlacement> | null>(null);
 	const positioned = placement !== null;
@@ -113,7 +134,26 @@ export function AttachFilesButton({ editorRef }: { editorRef: React.RefObject<HT
 		window.addEventListener("resize", place);
 		return () => { observer?.disconnect(); window.removeEventListener("scroll", place, true); window.removeEventListener("resize", place); };
 	}, [open, notice]);
-	useEffect(() => { if (open && positioned && isInteractionScopeEligible(popupRef.current, controller)) popupRef.current?.querySelector<HTMLButtonElement>("button")?.focus(); }, [open, positioned, controller]);
+	useEffect(() => { if (open && positioned && isInteractionScopeEligible(popupRef.current, controller)) popupRef.current?.querySelector<HTMLElement>(mode === "sessions" ? "input" : "button")?.focus(); }, [open, positioned, controller, mode]);
+	useEffect(() => { if (!open) { setMode("menu"); setQuery(""); } }, [open]);
+	useEffect(() => {
+		if (!open || mode !== "sessions") return;
+		let live = true;
+		setSessions(null);
+		fetch("/api/chats", { cache: "no-store" })
+			.then((res) => (res.ok ? res.json() : Promise.reject(new Error(String(res.status)))))
+			.then((body: { chats?: ChatListItem[] }) => { if (live) setSessions(body.chats ?? []); })
+			.catch(() => { if (live) setSessions([]); });
+		return () => { live = false; };
+	}, [open, mode]);
+	const attachSession = (chat: Pick<ChatListItem, "id" | "title">) => {
+		const editor = editorRef.current;
+		setOpen(false);
+		if (!editor?.isConnected) return;
+		// The citation insert is the editor's generic "one link at the caret" event.
+		const detail: InsertCitationDetail = { link: serializeSessionRef(chat.id, chat.title) };
+		editor.dispatchEvent(new CustomEvent(INSERT_CITATION_EVENT, { detail }));
+	};
 	useEffect(() => {
 		if (!open && !notice) return;
 		const dismissOutside = (event: PointerEvent) => {
@@ -156,7 +196,7 @@ export function AttachFilesButton({ editorRef }: { editorRef: React.RefObject<HT
 					e.currentTarget.value = ""; // allow re-picking the same file
 				}}
 			/>
-			<Hint label={desktop ? "Attach files or a folder" : BROWSER_NOTICE}>
+			<Hint label={desktop ? "Attach files, a folder or a past session" : BROWSER_NOTICE}>
 				<button
 					ref={buttonRef}
 					type="button"
@@ -172,21 +212,47 @@ export function AttachFilesButton({ editorRef }: { editorRef: React.RefObject<HT
 				</button>
 			</Hint>
 			{(open || notice) && <AttachmentPopup anchorRef={buttonRef} rootRef={popupRef} open={open} close={() => setOpen(false)}><div ref={popupRef} role={open ? "menu" : "status"}
-				aria-label={open ? "Attach files or a folder" : undefined}
+				aria-label={open ? "Attach files, a folder or a past session" : undefined}
 				data-testid="attachment-popup"
 				style={{ position: "fixed", zIndex: 60, ...(placement ?? { left: 0, top: 0, visibility: "hidden" }), overflowY: "auto" }}
 				className={open ? "w-max rounded-lg border bg-card p-1 shadow-lg" : "w-64 rounded-lg border bg-card p-2 text-xs text-muted-foreground shadow-lg"}
 				onKeyDown={(event) => {
+					if ((event.target as Element).tagName === "INPUT" && (event.key === "Home" || event.key === "End")) return; // caret keys stay the search field's
 					const buttons = Array.from(popupRef.current?.querySelectorAll<HTMLButtonElement>("button") ?? []);
 					const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
 					const next = event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1 : event.key === "ArrowDown" ? (index + 1) % buttons.length : event.key === "ArrowUp" ? (index - 1 + buttons.length) % buttons.length : -1;
 					if (next >= 0) { event.preventDefault(); buttons[next]?.focus(); }
 				}}>
-				{open ? <>
+				{open ? mode === "sessions" ? <div className="w-72" data-testid="session-picker">
+					<input type="search" aria-label="Search sessions" placeholder="Search sessions" value={query}
+						onChange={(event) => setQuery(event.currentTarget.value)}
+						onKeyDown={(event) => {
+							if (event.key === "Enter") {
+								event.preventDefault();
+								const first = attachableSessions(sessions ?? [], currentId, query)[0];
+								if (first) attachSession(first);
+							}
+						}}
+						className="mb-1 w-full rounded border bg-background px-2 py-1 text-xs outline-none" />
+					{sessions === null ? <div className="px-2 py-1 text-xs text-muted-foreground">Loading…</div> : (() => {
+						const rows = attachableSessions(sessions, currentId, query);
+						if (rows.length === 0) return <div className="px-2 py-1 text-xs text-muted-foreground">{query.trim() ? "No matching sessions" : "No other sessions yet"}</div>;
+						return rows.map((chat) => (
+							<button key={chat.id} type="button" role="menuitem" title={chat.title}
+								className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-xs hover:bg-accent"
+								onClick={() => attachSession(chat)}>
+								<span className="min-w-0 flex-1 truncate">{chat.title}</span>
+								{chat.kind === "practice" && <span className="shrink-0 text-[10px] uppercase tracking-wide text-muted-foreground">Practice</span>}
+							</button>
+						));
+					})()}
+				</div> : <>
 					<button type="button" role="menuitem" className="block w-full rounded px-2 py-1 text-left text-xs hover:bg-accent"
 						onClick={() => { setOpen(false); pickerRef.current?.click(); }}>Files</button>
 					<button type="button" role="menuitem" className="block w-full rounded px-2 py-1 text-left text-xs hover:bg-accent"
 						onClick={() => { void chooseFolder(); }}>Folder</button>
+					<button type="button" role="menuitem" className="block w-full rounded px-2 py-1 text-left text-xs hover:bg-accent"
+						onClick={() => setMode("sessions")}>Session</button>
 				</> : notice}
 			</div></AttachmentPopup>}
 		</div>

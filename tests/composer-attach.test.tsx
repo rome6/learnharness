@@ -184,13 +184,13 @@ describe("composer attach button", () => {
 		assert.ok(html.includes('type="file"') && !html.includes("accept="), "any file type");
 	});
 
-	it("desktop: the button offers Files/Folder, and Files keeps multi-file any-type chips at the caret", async () => {
+	it("desktop: the button offers Files/Folder/Session, and Files keeps multi-file any-type chips at the caret", async () => {
 		const f = await fixture();
 		assert.equal(f.button.getAttribute("aria-disabled"), "false");
 		f.caret(4);
 		await act(async () => { f.button.click(); });
 		assert.equal(f.pickerClicks, 0);
-		assert.deepEqual(Array.from(f.doc.querySelectorAll('[role="menuitem"]')).map((item) => item.textContent), ["Files", "Folder"]);
+		assert.deepEqual(Array.from(f.doc.querySelectorAll('[role="menuitem"]')).map((item) => item.textContent), ["Files", "Folder", "Session"]);
 		await f.choice("Files");
 		assert.equal(f.pickerClicks, 1);
 		const paths = ["/course/week 3.pdf", "/photos/board.jpg"];
@@ -264,9 +264,11 @@ describe("composer attach button", () => {
 		assert.equal((await f.key("ArrowDown")).defaultPrevented, true);
 		assert.equal(f.doc.activeElement!.textContent, "Folder");
 		await f.key("ArrowDown");
+		assert.equal(f.doc.activeElement!.textContent, "Session");
+		await f.key("ArrowDown");
 		assert.equal(f.doc.activeElement!.textContent, "Files");
 		await f.key("End");
-		assert.equal(f.doc.activeElement!.textContent, "Folder");
+		assert.equal(f.doc.activeElement!.textContent, "Session");
 		await f.key("Home");
 		assert.equal(f.doc.activeElement!.textContent, "Files");
 		assert.equal((await f.key("Escape")).defaultPrevented, true);

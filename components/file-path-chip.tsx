@@ -9,8 +9,9 @@ import {
 	FileText,
 	FileVideo,
 	Folder,
+	History,
 } from "lucide-react";
-import { filePathLabel, isDirectoryReference, parseComposerTokens } from "@/src/core";
+import { filePathLabel, isDirectoryReference, parseComposerTokens, type SessionRef } from "@/src/core";
 import { CitationChip } from "./citation-chip";
 
 function fileIcon(label: string) {
@@ -50,8 +51,36 @@ export function FilePathChip({ path, contentEditable, className }: FilePathChipP
 	);
 }
 
-/** Ordinary learner text stays ordinary text; only quoted paths and tutor
- *  citations become chips. */
+export interface SessionChipProps {
+	session: SessionRef;
+	/** Editors make the chip atomic; transcript chips link to the session. */
+	contentEditable?: false;
+	variant: "composer" | "transcript";
+}
+
+/** An attached past session (core/session-refs.ts): its title at attach
+ *  time. In the transcript it opens that session; in the composer it is
+ *  an atomic, inert label. */
+export function SessionChip({ session, contentEditable, variant }: SessionChipProps) {
+	const className = "inline-flex max-w-[16em] items-center gap-1 rounded border bg-muted/50 px-1.5 py-0.5 align-middle text-sm";
+	const body = <>
+		<History aria-hidden="true" className="size-3.5 shrink-0" />
+		<span className="min-w-0 truncate">{session.title}</span>
+	</>;
+	if (variant === "transcript") {
+		return (
+			<a data-testid="session-chip" href={`/chat/${encodeURIComponent(session.chatId)}`} title={`Attached session: ${session.title}`}
+				className={`${className} hover:bg-accent`}>{body}</a>
+		);
+	}
+	return (
+		<span data-testid="session-chip" role="img" aria-label={`Attached session: ${session.title}`} title={`Attached session: ${session.title}`}
+			contentEditable={contentEditable} className={className}>{body}</span>
+	);
+}
+
+/** Ordinary learner text stays ordinary text; only quoted paths, tutor
+ *  citations and attached sessions become chips. */
 export function PathText({ text }: { text: string }) {
 	return (
 		<>
@@ -59,6 +88,7 @@ export function PathText({ text }: { text: string }) {
 				<Fragment key={part.start}>
 					{part.kind === "path" ? <FilePathChip path={part.path} />
 						: part.kind === "citation" ? <CitationChip citation={part.citation} variant="transcript" />
+						: part.kind === "session" ? <SessionChip session={part.session} variant="transcript" />
 						: part.text}
 				</Fragment>
 			))}

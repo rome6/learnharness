@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { FilePathChip } from "./file-path-chip";
+import { FilePathChip, SessionChip } from "./file-path-chip";
 import { CitationChip } from "./citation-chip";
 import { actionForBinding, eventBinding, kbdEventForAction } from "@/src/core";
 import { cn } from "../lib/utils";
@@ -379,6 +379,7 @@ export const PathInput = React.forwardRef<HTMLDivElement, PathInputProps>(functi
 		>{initial.current.value}</div>
 		{chips.map(({ host, token }) => createPortal(token.kind === "path"
 			? <FilePathChip path={token.path} contentEditable={false} />
+			: token.kind === "session" ? <SessionChip session={token.session} variant="composer" contentEditable={false} />
 			: <CitationChip citation={token.citation} variant="composer" contentEditable={false} source={{ start: token.start, end: token.end, link: token.text, host }} />, host))}
 	</>;
 });
